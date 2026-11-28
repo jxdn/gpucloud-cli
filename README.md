@@ -8,7 +8,7 @@ hubctl, the command-line client for NUS-IT GPU Cloud.
 > **Status: pre-alpha.** Under construction, not for production use.
 
 Part of **NUS-IT GPU Cloud**: a self-hosted control plane that connects Kubernetes clusters, deploys and exposes LLM inference endpoints (OpenAI-compatible), and gives you kubectl from a web portal or CLI.
-Start at [gpucloud-platform](https://github.com/jxdn/gpucloud-platform).
+Start at [gpucloud-platform](https://github.com/jxdn/gpucloud-platform): [quickstart](https://github.com/jxdn/gpucloud-platform#quickstart) (`make demo`), [connecting a cluster](https://github.com/jxdn/gpucloud-platform#connecting-a-real-cluster), [security notes](https://github.com/jxdn/gpucloud-platform#security-notes) and [troubleshooting](https://github.com/jxdn/gpucloud-platform#troubleshooting).
 
 ## Development
 
