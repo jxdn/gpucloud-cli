@@ -145,7 +145,7 @@ func TestKubeconfigThroughSOCKSProxy(t *testing.T) {
 	require.Equal(t, caPEM, kc.Clusters[0].Cluster.CertificateAuthorityData)
 	require.Equal(t, socks.url(), kc.Clusters[0].Cluster.ProxyURL)
 	require.Equal(t, []namedKubeUser{{Name: "hub", User: kubeUser{Token: cfg.Token}}}, kc.Users)
-	require.Equal(t, []namedKubeContext{{Name: "edge-1", Context: kubeContext{Cluster: "edge-1", User: "hub"}}}, kc.Contexts)
+	require.Equal(t, []namedKubeContext{{Name: "edge-1", Context: kubeContext{Cluster: "edge-1", User: "hub", Namespace: "hub-workloads"}}}, kc.Contexts)
 	require.Equal(t, "edge-1", kc.CurrentContext)
 	// The raw output uses kubectl's field names, CA as base64.
 	require.Contains(t, res.stdout, `"certificate-authority-data": "`)

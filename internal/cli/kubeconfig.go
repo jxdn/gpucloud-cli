@@ -49,9 +49,14 @@ type namedKubeContext struct {
 }
 
 type kubeContext struct {
-	Cluster string `json:"cluster"`
-	User    string `json:"user"`
+	Cluster   string `json:"cluster"`
+	User      string `json:"user"`
+	Namespace string `json:"namespace,omitempty"`
 }
+
+// workloadsNamespace is the default namespace of every hub context: operators
+// and viewers are only bound there (doc 10 §9.3), and inference runs there.
+const workloadsNamespace = "hub-workloads"
 
 // kubeconfigParams is what a kubeconfig for one cluster through the hub needs.
 type kubeconfigParams struct {
@@ -82,7 +87,7 @@ func buildKubeconfig(p kubeconfigParams) ([]byte, error) {
 			ProxyURL:                 p.ProxyURL,
 		}}},
 		Users:          []namedKubeUser{{Name: kubeconfigUser, User: kubeUser{Token: p.Token}}},
-		Contexts:       []namedKubeContext{{Name: p.ClusterName, Context: kubeContext{Cluster: p.ClusterName, User: kubeconfigUser}}},
+		Contexts:       []namedKubeContext{{Name: p.ClusterName, Context: kubeContext{Cluster: p.ClusterName, User: kubeconfigUser, Namespace: workloadsNamespace}}},
 		CurrentContext: p.ClusterName,
 	}
 	b, err := json.MarshalIndent(kc, "", "  ")
