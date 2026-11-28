@@ -24,9 +24,84 @@ For work across repos, clone [gpucloud-platform](https://github.com/jxdn/gpuclou
 ## Usage
 
 ```bash
-./bin/hubctl version
+# Log in once: saves the hub URL, CA file, proxy and an API token
+hubctl login --hub https://10.0.0.5 --ca-file gpucloud-ca.pem --username admin
+
+hubctl cluster add edge-1            # prints the agent install command (shown once)
+hubctl cluster list
+hubctl kubectl edge-1 -- get pods -A
+hubctl logout
 ```
 
+Local dev: the default hub is `https://localhost:8443`, so `hubctl login --ca-file .dev/ca.pem` is enough.
+
+### HTTPS, CA and proxy
+
+- The hub must be `https://`; `http://` URLs are refused. There is **no `--insecure` flag**.
+- A hub with a private CA (Caddy `tls internal`, internal IP): pass `--ca-file ca.pem` (or `HUB_CA_FILE`).
+  `hubctl login` saves the path, and kubeconfigs get `certificate-authority-data`. If the certificate
+  can't be verified, the error says to use `--ca-file`.
+- Hub reachable only through SOCKS (`ssh -D 1080 jump-host`): `--proxy-url socks5://127.0.0.1:1080`.
+  `hubctl login` saves it, and kubeconfigs get `proxy-url`. Without the flag, `HTTPS_PROXY` (with
+  `NO_PROXY`) and then `ALL_PROXY` are honoured; `socks5://`, `socks5h://`, `http://` and `https://` work.
+
+### Settings and credentials
+
+| Setting | Precedence |
+|---|---|
+| Hub | `--hub` > `HUB_URL` > saved login > `https://localhost:8443` |
+| CA | `--ca-file` > `HUB_CA_FILE` > saved login |
+| Proxy | `--proxy-url` > saved login > `HTTPS_PROXY` / `ALL_PROXY` |
+| API token | `--token` > `HUB_TOKEN` > saved login |
+
+The saved login is `~/.config/hubctl/config.json` (or `$XDG_CONFIG_HOME/hubctl/config.json`, or
+`$HUBCTL_CONFIG`), mode `0600`. It holds the API token, never the password. The saved CA, proxy and
+token are only used for the saved hub: pointing `--hub` elsewhere never sends the token there.
+Every command except `login`, `user passwd` and `version` fails with
+`not logged in: run hubctl login` when no token is found.
+
+Global flags: `--hub`, `--ca-file`, `--proxy-url`, `--token`, `-o table|json` (default `table`).
+
+### Command reference
+
+| Command | What it does |
+|---|---|
+| `hubctl login [--provider id] [--username u] [--password-stdin] [--expires 720h]` | Prompts for the password without echo (or reads the first stdin line), then `POST /api/v1/auth/token` with token name `hubctl@<hostname>` (30 days by default). If that name is taken it tries `hubctl@<hostname>-2` … `-5`; each try counts against the hub's login rate limit. Saves hub, CA, proxy and token. A user who must change their password is told to run `hubctl user passwd` |
+| `hubctl logout` | Revokes the saved token (`DELETE /api/v1/tokens/{id}`) and deletes the config file. Kubeconfigs with that token stop working |
+| `hubctl whoami` | `GET /api/v1/auth/me` |
+| `hubctl token list [--all]` | Your tokens; `--all`: every user's (admin) |
+| `hubctl token create <name> [--expires 720h]` | Prints the secret once, alone on stdout (`hubctl token create ci > token`) |
+| `hubctl token revoke <id\|name>` | Your token by ID or name; admins: anyone's by ID |
+| `hubctl user list` | All users (admin) |
+| `hubctl user create <username> --role r [--display-name] [--email] [--password-stdin]` | Alias `add`. Local user (admin). Prints the generated temporary password once, unless you chose it with `--password-stdin` |
+| `hubctl user update <user> [--role r] [--disabled=true\|false]` | Admin. `<user>` is an ID or a username |
+| `hubctl user set-role <user> <role>` / `disable <user>` / `enable <user>` | Shortcuts for `update` (admin) |
+| `hubctl user reset-password <user>` | New temporary password, printed once (admin) |
+| `hubctl user delete <user>` | Deletes the user, their sessions and tokens (admin) |
+| `hubctl user passwd [--username u] [--password-stdin]` | Change your own password (local users), see below |
+| `hubctl cluster add <name> [--wait] [--timeout 5m]` | Admin. Prints the agent install command (it holds the agent token, shown once) and, for a private CA (`caRequired`), how to get `gpucloud-ca.pem` and its SHA-256. `--wait` polls until the agent connects |
+| `hubctl cluster list` / `get <name\|id>` / `delete <name\|id>` | Names resolve to IDs through the list. `delete` removes the cluster from the hub only and prints how to remove the agent |
+| `hubctl kubeconfig <cluster>` (or `--cluster <name\|id>`) | Prints a kubeconfig: server `{hub}/k8s/{clusterId}`, your token (or `--token`), `certificate-authority-data`, `proxy-url`. Treat it as a secret |
+| `hubctl kubectl <cluster> -- <args...>` (or `--cluster`) | Writes a temporary `0600` kubeconfig, runs `kubectl --kubeconfig <tmp> <args>` with your terminal, deletes the file and exits with kubectl's code. `HUBCTL_KUBECTL` overrides the kubectl binary |
+| `hubctl version` | |
+
+Kubeconfigs are JSON (kubectl reads JSON kubeconfigs like YAML), so hubctl needs no YAML library.
+
+### `hubctl user passwd`
+
+The hub accepts `POST /api/v1/auth/password` only from a browser session, not from an API token.
+So `hubctl user passwd` signs in with your current password (`POST /api/v1/auth/login`, cookie kept
+in memory only), changes the password with `Origin` set to the `--hub` origin (the hub's CSRF check
+expects `HUB_PUBLIC_URL`), then signs out. Your other browser sessions end; API tokens keep working.
+It needs no saved login, so it is also the way out when `hubctl login` says a password change is
+required:
+
+```bash
+hubctl user passwd --hub https://10.0.0.5 --ca-file gpucloud-ca.pem --username admin
+hubctl login --hub https://10.0.0.5 --ca-file gpucloud-ca.pem --username admin
+```
+
+With `--password-stdin`, stdin holds two lines: the current password, then the new one.
 
 ## License
 
