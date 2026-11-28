@@ -29,6 +29,9 @@ hubctl login --hub https://10.0.0.5 --ca-file gpucloud-ca.pem --username admin
 
 hubctl cluster add edge-1            # prints the agent install command (shown once)
 hubctl cluster list
+hubctl inference deploy qwen-small --cluster edge-1 --runtime llamacpp \
+  --model Qwen/Qwen2.5-0.5B-Instruct-GGUF:qwen2.5-0.5b-instruct-q4_k_m.gguf --wait
+hubctl inference url edge-1/qwen-small
 hubctl kubectl edge-1 -- get pods -A
 hubctl logout
 ```
@@ -81,6 +84,12 @@ Global flags: `--hub`, `--ca-file`, `--proxy-url`, `--token`, `-o table|json` (d
 | `hubctl user passwd [--username u] [--password-stdin]` | Change your own password (local users), see below |
 | `hubctl cluster add <name> [--wait] [--timeout 5m]` | Admin. Prints the agent install command (it holds the agent token, shown once) and, for a private CA (`caRequired`), how to get `gpucloud-ca.pem` and its SHA-256. `--wait` polls until the agent connects |
 | `hubctl cluster list` / `get <name\|id>` / `delete <name\|id>` | Names resolve to IDs through the list. `delete` removes the cluster from the hub only and prints how to remove the agent |
+| `hubctl runtime list` | The runtimes the hub offers (mock only when the hub enables it), with defaults and an example model |
+| `hubctl inference deploy <name> --cluster <c> --runtime <r> --model <m> [--gpus N] [--replicas N] [--cpu q] [--memory q] [--arg X]... [--env K=V]... [--wait] [--timeout 30m]` | Operator. `--gpus` / `--replicas` are sent only when given (else the runtime defaults). `--arg` and `--env` repeat; values may contain `,` and `=` (use `--arg=--flag=value`). Checks the request against `GET /api/v1/runtimes` first, showing every field error at once; the hub validates again. `--wait` polls until Ready (prints the URL) or Failed, exiting 1 on Failed or timeout; with `-o json` it prints only the final endpoint |
+| `hubctl inference list [--cluster c]` | All endpoints, or one cluster's, including those being deleted |
+| `hubctl inference get <id\|cluster/name>` | `<cluster>` is a cluster name or ID. The table lists env names only; `-o json` shows the values |
+| `hubctl inference delete <id\|cluster/name>` | Operator. The hub answers at once with phase `Deleting` |
+| `hubctl inference url <id\|cluster/name>` | Prints the OpenAI-compatible base URL (`{hub}/ep/{id}/v1`); warns on stderr when the endpoint is not Ready. Calls need `Authorization: Bearer $HUB_TOKEN` |
 | `hubctl kubeconfig <cluster>` (or `--cluster <name\|id>`) | Prints a kubeconfig: server `{hub}/k8s/{clusterId}`, your token (or `--token`), `certificate-authority-data`, `proxy-url`. Treat it as a secret |
 | `hubctl kubectl <cluster> -- <args...>` (or `--cluster`) | Writes a temporary `0600` kubeconfig, runs `kubectl --kubeconfig <tmp> <args>` with your terminal, deletes the file and exits with kubectl's code. `HUBCTL_KUBECTL` overrides the kubectl binary |
 | `hubctl version` | |

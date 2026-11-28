@@ -47,6 +47,8 @@ type fakeHub struct {
 	logouts         int
 	// bearerSeen records every bearer token the hub received.
 	bearerSeen []string
+
+	fakeInference // runtimes and inference endpoints, inference_test.go
 }
 
 type fakeUser struct {
@@ -87,6 +89,7 @@ func newFakeHub(t *testing.T) *fakeHub {
 	mux.HandleFunc("GET /api/v1/clusters/{id}", h.authed(h.getCluster))
 	mux.HandleFunc("DELETE /api/v1/clusters/{id}", h.authed(h.deleteCluster))
 	mux.HandleFunc("GET /api/v1/system/ca", h.authed(h.systemCA))
+	h.registerInference(mux)
 	h.srv = httptest.NewTLSServer(mux)
 	t.Cleanup(h.srv.Close)
 

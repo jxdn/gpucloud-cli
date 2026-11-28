@@ -97,8 +97,8 @@ func newRootCmd(env *Env) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "hubctl",
 		Short: "Command-line client for NUS-IT GPU Cloud",
-		Long: "hubctl manages clusters, users and API tokens on an NUS-IT GPU Cloud hub,\n" +
-			"and gives you kubectl access to connected clusters through the hub.\n\n" +
+		Long: "hubctl manages clusters, inference endpoints, users and API tokens on an\n" +
+			"NUS-IT GPU Cloud hub, and gives you kubectl access to connected clusters through the hub.\n\n" +
 			"Start with: hubctl login --hub https://<hub> [--ca-file ca.pem]",
 		SilenceUsage:  true,
 		SilenceErrors: true, // Main prints errors, and not kubectl's exit status
@@ -124,6 +124,8 @@ func newRootCmd(env *Env) *cobra.Command {
 		a.newTokenCmd(),
 		a.newUserCmd(),
 		a.newClusterCmd(),
+		a.newRuntimeCmd(),
+		a.newInferenceCmd(),
 		a.newKubeconfigCmd(),
 		a.newKubectlCmd(),
 	)
