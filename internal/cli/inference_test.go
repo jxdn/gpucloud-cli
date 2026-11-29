@@ -54,8 +54,16 @@ func (h *fakeHub) listRuntimes(w http.ResponseWriter, _ *http.Request, _ *fakeTo
 	writeJSONResp(w, http.StatusOK, h.runtimes)
 }
 
-func (h *fakeHub) listInference(w http.ResponseWriter, r *http.Request, _ *fakeToken) {
+func (h *fakeHub) listInference(w http.ResponseWriter, r *http.Request, caller *fakeToken) {
 	h.listQuery = append(h.listQuery, r.URL.RawQuery)
+	if caller.user.Role == api.RoleUser { // the summary, unfiltered (doc 10 §2)
+		out := []api.InferenceEndpointSummary{}
+		for _, ep := range h.endpoints {
+			out = append(out, ep.Summary())
+		}
+		writeJSONResp(w, http.StatusOK, out)
+		return
+	}
 	cid := r.URL.Query().Get("clusterId")
 	out := []api.InferenceEndpoint{}
 	for _, ep := range h.endpoints {
@@ -67,7 +75,7 @@ func (h *fakeHub) listInference(w http.ResponseWriter, r *http.Request, _ *fakeT
 }
 
 func (h *fakeHub) createInference(w http.ResponseWriter, r *http.Request, caller *fakeToken) {
-	if caller.user.Role == api.RoleViewer {
+	if caller.user.Role == api.RoleViewer || caller.user.Role == api.RoleUser {
 		writeErr(w, http.StatusForbidden, api.CodeForbidden, "this needs the operator role")
 		return
 	}
@@ -155,7 +163,7 @@ func (h *fakeHub) endpointIndex(id string) int {
 	return -1
 }
 
-func (h *fakeHub) getInference(w http.ResponseWriter, r *http.Request, _ *fakeToken) {
+func (h *fakeHub) getInference(w http.ResponseWriter, r *http.Request, caller *fakeToken) {
 	if h.failGets > 0 {
 		h.failGets--
 		writeErr(w, http.StatusServiceUnavailable, "", "hub restarting")
@@ -181,11 +189,15 @@ func (h *fakeHub) getInference(w http.ResponseWriter, r *http.Request, _ *fakeTo
 			h.phases = h.phases[1:]
 		}
 	}
+	if caller.user.Role == api.RoleUser {
+		writeJSONResp(w, http.StatusOK, h.endpoints[i].Summary())
+		return
+	}
 	writeJSONResp(w, http.StatusOK, h.endpoints[i])
 }
 
 func (h *fakeHub) deleteInference(w http.ResponseWriter, r *http.Request, caller *fakeToken) {
-	if caller.user.Role == api.RoleViewer {
+	if caller.user.Role == api.RoleViewer || caller.user.Role == api.RoleUser {
 		writeErr(w, http.StatusForbidden, api.CodeForbidden, "this needs the operator role")
 		return
 	}

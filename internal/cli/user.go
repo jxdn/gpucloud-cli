@@ -62,7 +62,7 @@ func (a *app) newUserCreateCmd() *cobra.Command {
 	var role, displayName, email string
 	var passwordStdin bool
 	cmd := &cobra.Command{
-		Use:     "create <username> --role admin|operator|viewer",
+		Use:     "create <username> --role admin|operator|user|viewer",
 		Aliases: []string{"add"},
 		Short:   "Create a local user (admin); prints the temporary password once",
 		Long: "Create a local user. The hub generates a temporary password (or takes one from\n" +
@@ -108,7 +108,7 @@ func (a *app) newUserCreateCmd() *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&role, "role", "", "admin, operator or viewer (required)")
+	f.StringVar(&role, "role", "", "admin, operator, user or viewer (required); user: calls models and runs apps, sees no infrastructure")
 	f.StringVar(&displayName, "display-name", "", "display name")
 	f.StringVar(&email, "email", "", "email address")
 	f.BoolVar(&passwordStdin, "password-stdin", false, "read the temporary password from the first line of stdin instead of generating one")
@@ -137,7 +137,7 @@ func (a *app) newUserUpdateCmd() *cobra.Command {
 			return a.updateUser(cmd, args[0], req)
 		},
 	}
-	cmd.Flags().StringVar(&role, "role", "", "new role: admin, operator or viewer")
+	cmd.Flags().StringVar(&role, "role", "", "new role: admin, operator, user or viewer")
 	cmd.Flags().BoolVar(&disabled, "disabled", false, "disable (true) or enable (false) the user")
 	return cmd
 }

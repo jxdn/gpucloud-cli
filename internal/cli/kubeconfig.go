@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 
 	"github.com/spf13/cobra"
+
+	"github.com/jxdn/gpucloud-api/api"
 )
 
 // The kubeconfig is written as JSON with encoding/json: kubectl reads JSON
@@ -105,6 +108,9 @@ func (a *app) clusterKubeconfig(ctx context.Context, cluster string) ([]byte, er
 		return nil, err
 	}
 	cl, err := resolveCluster(ctx, c, cluster)
+	if isHubStatus(err, http.StatusForbidden) && hasNoKubectl(ctx, c) {
+		return nil, errNoKubectl
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -120,6 +126,19 @@ func (a *app) clusterKubeconfig(ctx context.Context, cluster string) ([]byte, er
 	})
 }
 
+// errNoKubectl is hubctl kubeconfig's and hubctl kubectl's answer to a user,
+// whose role has no kubectl through the hub (doc 10 §2).
+var errNoKubectl = errors.New("your role (user) has no kubectl access through the hub; " +
+	"ask an administrator for the viewer, operator or admin role if you need it")
+
+// hasNoKubectl reports whether the signed-in user's role has no kubectl
+// (api.KubeGroupForRole is empty). Asked only after the hub refused the
+// cluster list, so other roles pay no extra request.
+func hasNoKubectl(ctx context.Context, c *Client) bool {
+	var me api.User
+	return c.get(ctx, "/api/v1/auth/me", &me) == nil && api.KubeGroupForRole(me.Role) == ""
+}
+
 func (a *app) newKubeconfigCmd() *cobra.Command {
 	var cluster string
 	cmd := &cobra.Command{
@@ -127,7 +146,8 @@ func (a *app) newKubeconfigCmd() *cobra.Command {
 		Short: "Print a kubeconfig for a cluster, through the hub",
 		Long: "Print a kubeconfig (JSON, which kubectl reads like YAML) for a cluster. Its server is\n" +
 			"{hub}/k8s/{clusterId}; it holds your API token (or --token), the hub's CA from\n" +
-			"--ca-file and the --proxy-url. Treat the output as a secret.",
+			"--ca-file and the --proxy-url. Treat the output as a secret. The user role has no\n" +
+			"kubectl through the hub.",
 		Example: "  hubctl kubeconfig edge-1 > edge-1.kubeconfig && chmod 600 edge-1.kubeconfig\n" +
 			"  KUBECONFIG=edge-1.kubeconfig kubectl get nodes",
 		Args: cobra.MaximumNArgs(1),

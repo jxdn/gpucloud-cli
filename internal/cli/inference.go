@@ -252,6 +252,9 @@ func resolveEndpoint(ctx context.Context, c *Client, arg string) (api.InferenceE
 		return api.InferenceEndpoint{}, fmt.Errorf("invalid endpoint %q: want an ID or <cluster>/<name>", arg)
 	}
 	cl, err := resolveCluster(ctx, c, clusterArg)
+	if isHubStatus(err, http.StatusForbidden) {
+		return api.InferenceEndpoint{}, fmt.Errorf("%w\nyour role can't see clusters: address the endpoint by ID (see hubctl inference list)", err)
+	}
 	if err != nil {
 		return api.InferenceEndpoint{}, err
 	}
@@ -274,6 +277,19 @@ func resolveEndpoint(ctx context.Context, c *Client, arg string) (api.InferenceE
 	}
 	return api.InferenceEndpoint{}, fmt.Errorf("no inference endpoint named %q on cluster %s (see hubctl inference list --cluster %s)",
 		name, cl.Name, cl.Name)
+}
+
+// isSummary reports whether ep came as an api.InferenceEndpointSummary,
+// what the hub gives the user role (doc 10 §2): it has no cluster.
+func isSummary(ep api.InferenceEndpoint) bool { return ep.ClusterID == "" }
+
+// endpointJSON is what -o json prints for ep: the summary when that is all
+// the hub sent, so no empty cluster or runtime fields appear.
+func endpointJSON(ep api.InferenceEndpoint) any {
+	if isSummary(ep) {
+		return ep.Summary()
+	}
+	return ep
 }
 
 // listEndpoints lists the endpoints of one cluster, or of all when clusterID is empty.
@@ -304,6 +320,9 @@ func (a *app) newInferenceListCmd() *cobra.Command {
 			var clusterID string
 			if cluster != "" {
 				cl, err := resolveCluster(ctx, c, cluster)
+				if isHubStatus(err, http.StatusForbidden) {
+					return fmt.Errorf("%w\nyour role can't see clusters: run hubctl inference list without --cluster", err)
+				}
 				if err != nil {
 					return err
 				}
@@ -312,6 +331,9 @@ func (a *app) newInferenceListCmd() *cobra.Command {
 			eps, err := listEndpoints(ctx, c, clusterID)
 			if err != nil {
 				return err
+			}
+			if len(eps) > 0 && isSummary(eps[0]) {
+				return a.printEndpointSummaries(cmd.OutOrStdout(), eps)
 			}
 			if a.output == "json" {
 				return printJSON(cmd.OutOrStdout(), eps)
@@ -326,6 +348,23 @@ func (a *app) newInferenceListCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&cluster, "cluster", "", "only endpoints on this cluster (name or ID)")
 	return cmd
+}
+
+// printEndpointSummaries prints the user role's endpoint list (doc 10 §2):
+// what is needed to call an endpoint, nothing about clusters.
+func (a *app) printEndpointSummaries(w io.Writer, eps []api.InferenceEndpoint) error {
+	if a.output == "json" {
+		out := make([]api.InferenceEndpointSummary, len(eps))
+		for i, ep := range eps {
+			out[i] = ep.Summary()
+		}
+		return printJSON(w, out)
+	}
+	t := newTable(w, "NAME", "ID", "PHASE", "MODEL", "URL")
+	for _, ep := range eps {
+		t.row(ep.Name, ep.ID, string(ep.Phase), ep.Model, ep.URL)
+	}
+	return t.flush()
 }
 
 func readyOf(ep api.InferenceEndpoint) string {
@@ -347,7 +386,7 @@ func (a *app) newInferenceGetCmd() *cobra.Command {
 				return err
 			}
 			if a.output == "json" {
-				return printJSON(cmd.OutOrStdout(), ep)
+				return printJSON(cmd.OutOrStdout(), endpointJSON(ep))
 			}
 			printEndpoint(cmd.OutOrStdout(), ep)
 			return nil
@@ -360,6 +399,13 @@ func (a *app) newInferenceGetCmd() *cobra.Command {
 func printEndpoint(w io.Writer, ep api.InferenceEndpoint) {
 	t := newTable(w, "Name:", ep.Name)
 	t.row("ID:", ep.ID)
+	if isSummary(ep) { // the user role sees no more
+		t.row("Model:", ep.Model)
+		t.row("Phase:", string(ep.Phase))
+		t.row("URL:", ep.URL)
+		_ = t.flush()
+		return
+	}
 	t.row("Cluster:", fmt.Sprintf("%s (%s)", ep.ClusterName, ep.ClusterID))
 	t.row("Runtime:", ep.Runtime)
 	t.row("Model:", ep.Model)

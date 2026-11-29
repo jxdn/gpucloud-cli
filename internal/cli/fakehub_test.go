@@ -483,7 +483,11 @@ func (h *fakeHub) deleteUser(w http.ResponseWriter, r *http.Request, caller *fak
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *fakeHub) listClusters(w http.ResponseWriter, _ *http.Request, _ *fakeToken) {
+func (h *fakeHub) listClusters(w http.ResponseWriter, _ *http.Request, caller *fakeToken) {
+	if caller.user.Role == api.RoleUser {
+		writeErr(w, http.StatusForbidden, api.CodeForbidden, "your role (user) may not view clusters and endpoints")
+		return
+	}
 	out := append([]api.Cluster{}, h.clusters...)
 	writeJSONResp(w, http.StatusOK, out)
 }

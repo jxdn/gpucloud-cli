@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- P1-0, the `user` role (doc 10 §2; needs gpucloud-api v0.8.0): `hubctl user create/update
+  --role user` and `user set-role <u> user`. `hubctl kubeconfig` and `hubctl kubectl` tell a user
+  their role has no kubectl access. `hubctl inference list/get` show a user the endpoint summary
+  (name, ID, phase, model, URL; `-o json` has only those fields); `--cluster` and
+  `<cluster>/<name>` point them to IDs instead.
+
 - `hubctl usage` (spec 12): token usage per day from the hub's LiteLLM metering add-on, grouped
   `--by` day, endpoint, model, user or token, filtered by `--endpoint` (ID or cluster/name),
   `--user` and `--model`, as a table, JSON or CSV (`-o csv`). A date `--to` includes that day.
