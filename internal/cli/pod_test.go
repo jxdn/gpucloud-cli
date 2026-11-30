@@ -34,6 +34,7 @@ type fakePods struct {
 	// execResizes records resize frames; execErrorClose makes exec end with an error close.
 	execResizes    []execControl
 	execErrorClose string
+	execLimited    string // an error code for a 429 answer to exec
 }
 
 func (h *fakeHub) registerPods(mux *http.ServeMux) {
@@ -146,8 +147,12 @@ func (h *fakeHub) podExec(w http.ResponseWriter, r *http.Request, _ *fakeToken) 
 	case p == nil:
 		writeErr(w, http.StatusNotFound, api.CodeNotFound, "pod not found")
 		return
+	case h.execLimited != "":
+		w.Header().Set("Retry-After", "30")
+		writeErr(w, http.StatusTooManyRequests, h.execLimited, "too many")
+		return
 	case p.Phase != api.PodRunning:
-		writeErr(w, http.StatusConflict, codePodNotRunning, "the pod is not running")
+		writeErr(w, http.StatusConflict, api.CodePodNotRunning, "the pod is not running")
 		return
 	}
 	c, err := websocket.Accept(w, r, nil)
@@ -429,6 +434,16 @@ func TestPodExec(t *testing.T) {
 	res = te.run("", "pod", "exec", "asleep")
 	require.Equal(t, 1, res.code, res.all())
 	require.Contains(t, res.stderr, "start the pod first: hubctl pod start asleep")
+
+	h.execLimited = api.CodeTooManySessions
+	res = te.run("", "pod", "exec", "alpha")
+	require.Equal(t, 1, res.code, res.all())
+	require.Contains(t, res.stderr, "limit of open pod terminals is reached: close one, or try again in 30 seconds")
+	h.execLimited = api.CodeRateLimited
+	res = te.run("", "pod", "exec", "alpha")
+	require.Equal(t, 1, res.code, res.all())
+	require.Contains(t, res.stderr, "rate limiting you; try again in 30 seconds")
+	h.execLimited = ""
 
 	res = te.run("", "pod", "exec", "alpha", "--", "nvidia-smi")
 	require.Equal(t, 1, res.code, res.all())

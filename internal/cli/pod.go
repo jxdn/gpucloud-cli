@@ -50,6 +50,8 @@ func podError(err error) error {
 	switch {
 	case isHubStatus(err, http.StatusNotFound):
 		return errors.New("no such pod (or not yours)")
+	case isHubCode(err, api.CodePodNotRunning):
+		return fmt.Errorf("the pod is not running: start it first with hubctl pod start (%w)", err)
 	case isHubCode(err, api.CodeClusterNotConnected):
 		return fmt.Errorf("the pod's cluster is offline (its agent is not connected): %w", err)
 	}

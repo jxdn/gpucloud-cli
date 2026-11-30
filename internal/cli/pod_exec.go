@@ -19,9 +19,6 @@ import (
 	"golang.org/x/term"
 )
 
-// codePodNotRunning is the hub's code for exec on a pod that isn't Running.
-const codePodNotRunning = "pod_not_running"
-
 // execControl is a text frame of the hub's terminal protocol (spec 09 §10).
 type execControl struct {
 	Type string `json:"type"`
@@ -68,10 +65,14 @@ func execDialError(c *Client, p api.Pod, resp *http.Response, err error) error {
 	}
 	he := decodeHubError(resp)
 	switch {
-	case isHubCode(he, codePodNotRunning) || isHubStatus(he, http.StatusConflict):
+	case isHubCode(he, api.CodePodNotRunning) || isHubStatus(he, http.StatusConflict):
 		return fmt.Errorf("pod %s is not running: start the pod first: hubctl pod start %s", p.Name, p.Name)
-	case isHubStatus(he, http.StatusTooManyRequests):
-		return fmt.Errorf("too many open terminals: close one and try again (%w)", he)
+	case isHubCode(he, api.CodeTooManySessions):
+		wait := ""
+		if ra := resp.Header.Get("Retry-After"); ra != "" {
+			wait = " in " + ra + " seconds"
+		}
+		return fmt.Errorf("the hub's limit of open pod terminals is reached: close one, or try again%s", wait)
 	case isHubStatus(he, http.StatusServiceUnavailable):
 		return fmt.Errorf("the pod's cluster is offline or busy, try again later (%w)", he)
 	}
