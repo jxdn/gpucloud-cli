@@ -5,7 +5,7 @@
 - P1-6, `hubctl pod` (spec 13; needs gpucloud-api v0.9.0): `offers`, `templates`, `create`
   (`--wait`), `list [--all]`, `get [--show-env --show-token]`, `stop`, `start`, `restart`,
   `delete` (name confirmation or `--yes`), `logs [-f --tail --previous]`, `exec` (the hub's
-  WebSocket terminal protocol, raw mode and resize) and `port-forward` (client-go, WebSocket then
+  WebSocket terminal protocol, raw mode and resize; exits with the shell's exit code) and `port-forward` (client-go, WebSocket then
   SPDY, always with `?ports=`). Pods by name or ID; no pod command calls `/clusters`. Adds
   coder/websocket v1.8.15 and k8s.io/client-go v0.37.2 (stripped binary 7.9 MB → 14.2 MB).
 

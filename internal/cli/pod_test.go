@@ -436,12 +436,40 @@ func TestPodExec(t *testing.T) {
 }
 
 func TestExecClosed(t *testing.T) {
+	for _, tc := range []struct {
+		code       websocket.StatusCode
+		reason     string
+		exit       int // 0: nil error
+		wantStderr string
+	}{
+		{websocket.StatusNormalClosure, "", 0, ""},
+		{websocket.StatusNormalClosure, "process exited with code 0", 0, ""},
+		{websocket.StatusNormalClosure, "process exited with code 3", 3, ""},
+		{websocket.StatusNormalClosure, " process exited with code 130 ", 130, ""},
+		{websocket.StatusNormalClosure, "process exited with code 255", 255, ""},
+		{websocket.StatusNormalClosure, "process exited with code 256", 1, ""},
+		{websocket.StatusNormalClosure, "process exited with code -1", 1, ""},
+		{websocket.StatusNormalClosure, "process exited with code x", 0, ""},
+		{websocket.StatusNormalClosure, "bye", 0, ""},
+		{websocket.StatusGoingAway, "", 1, "closed with status 1001"},
+		{websocket.StatusInternalError, "process exited with code 3", 1, "process exited with code 3"},
+	} {
+		var b strings.Builder
+		err := execClosed(websocket.CloseError{Code: tc.code, Reason: tc.reason}, &b)
+		if tc.exit == 0 {
+			require.NoError(t, err, tc.reason)
+		} else {
+			var exit *ExitError
+			require.ErrorAs(t, err, &exit, tc.reason)
+			require.Equal(t, tc.exit, exit.Code, tc.reason)
+		}
+		if tc.wantStderr == "" {
+			require.Empty(t, b.String(), tc.reason)
+		} else {
+			require.Contains(t, b.String(), tc.wantStderr)
+		}
+	}
 	var b strings.Builder
-	require.NoError(t, execClosed(websocket.CloseError{Code: websocket.StatusNormalClosure}, &b))
-	err := execClosed(websocket.CloseError{Code: websocket.StatusGoingAway}, &b)
-	var exit *ExitError
-	require.ErrorAs(t, err, &exit)
-	require.Contains(t, b.String(), "closed with status 1001")
 	require.ErrorContains(t, execClosed(context.Canceled, &b), "terminal connection lost")
 }
 

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 
 	"github.com/coder/websocket"
@@ -181,13 +182,27 @@ func runExec(ctx context.Context, c *Client, p api.Pod, stdin io.Reader, stdout,
 	}
 }
 
-// execClosed maps the hub's close: a normal close is exit 0, anything else
-// prints the reason and exits 1.
+// exitReasonPrefix starts the hub's normal-close reason when the shell
+// exited: "process exited with code N".
+const exitReasonPrefix = "process exited with code "
+
+// execClosed maps the hub's close, as kubectl exec does: a normal close
+// exits with the shell's code from the reason ("process exited with code N",
+// out-of-range codes become 1), else 0; anything else prints the reason and
+// exits 1.
 func execClosed(err error, stderr io.Writer) error {
 	var ce websocket.CloseError
 	if errors.As(err, &ce) {
 		if ce.Code == websocket.StatusNormalClosure {
-			return nil
+			num, ok := strings.CutPrefix(strings.TrimSpace(ce.Reason), exitReasonPrefix)
+			n, convErr := strconv.Atoi(num)
+			switch {
+			case !ok || convErr != nil || n == 0:
+				return nil
+			case n < 0 || n > 255:
+				return &ExitError{Code: 1}
+			}
+			return &ExitError{Code: n}
 		}
 		reason := strings.TrimSpace(ce.Reason)
 		if reason == "" {
