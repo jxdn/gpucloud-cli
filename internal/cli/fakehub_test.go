@@ -50,6 +50,7 @@ type fakeHub struct {
 
 	fakeInference // runtimes and inference endpoints, inference_test.go
 	fakeUsage     // usage answers, usage_test.go
+	fakePods      // GPU pods, pod_test.go
 }
 
 type fakeUser struct {
@@ -92,6 +93,7 @@ func newFakeHub(t *testing.T) *fakeHub {
 	mux.HandleFunc("GET /api/v1/system/ca", h.authed(h.systemCA))
 	h.registerInference(mux)
 	h.registerUsage(mux)
+	h.registerPods(mux)
 	h.srv = httptest.NewTLSServer(mux)
 	t.Cleanup(h.srv.Close)
 

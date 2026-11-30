@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- P1-6, `hubctl pod` (spec 13; needs gpucloud-api v0.9.0): `offers`, `templates`, `create`
+  (`--wait`), `list [--all]`, `get [--show-env --show-token]`, `stop`, `start`, `restart`,
+  `delete` (name confirmation or `--yes`), `logs [-f --tail --previous]`, `exec` (the hub's
+  WebSocket terminal protocol, raw mode and resize) and `port-forward` (client-go, WebSocket then
+  SPDY, always with `?ports=`). Pods by name or ID; no pod command calls `/clusters`. Adds
+  coder/websocket v1.8.15 and k8s.io/client-go v0.37.2 (stripped binary 7.9 MB → 14.2 MB).
+
 - P1-0, the `user` role (doc 10 §2; needs gpucloud-api v0.8.0): `hubctl user create/update
   --role user` and `user set-role <u> user`. `hubctl kubeconfig` and `hubctl kubectl` tell a user
   their role has no kubectl access. `hubctl inference list/get` show a user the endpoint summary

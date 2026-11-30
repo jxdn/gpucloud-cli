@@ -129,6 +129,7 @@ func newRootCmd(env *Env) *cobra.Command {
 		a.newClusterCmd(),
 		a.newRuntimeCmd(),
 		a.newInferenceCmd(),
+		a.newPodCmd(),
 		a.newUsageCmd(),
 		a.newKubeconfigCmd(),
 		a.newKubectlCmd(),

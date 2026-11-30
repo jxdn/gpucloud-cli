@@ -97,6 +97,30 @@ Global flags: `--hub`, `--ca-file`, `--proxy-url`, `--token`, `-o table|json` (d
 
 Kubeconfigs are JSON (kubectl reads JSON kubeconfigs like YAML), so hubctl needs no YAML library.
 
+### GPU pods (`hubctl pod`)
+
+A GPU pod is a container with GPUs and a disk (`/workspace`) on a connected cluster. These
+commands work for every role, `user` included (they never call `/api/v1/clusters`).
+
+```sh
+hubctl pod offers --model H100 --gpus 2          # free GPUs by model, CUDA and disk
+hubctl pod templates
+hubctl pod create my-pod --cluster gpu-a --model H100 --gpus 1 --template jupyter-pytorch --wait
+hubctl pod exec my-pod                           # login shell (bash, else sh)
+hubctl pod port-forward my-pod 8888 --show-token # prints the /lab?token= URL
+hubctl pod logs my-pod -f
+hubctl pod stop my-pod                           # frees the GPU, keeps the disk
+hubctl pod delete my-pod                         # asks for the name; --yes in scripts
+```
+
+`create` takes `--gpu-product` (the exact label from `offers`) or `--model` (picks a fitting
+offer on the cluster). `--env KEY=VALUE`, `--port PORT[:name]`, `--command` and `--arg` repeat;
+unset ones keep the template's. Pods are named or given by ID (`hubctl pod list` shows both).
+`port-forward` takes `REMOTE`, `LOCAL:REMOTE` or `:REMOTE` (a free local port), only for ports the
+pod declares, and goes through the hub with SPDY over WebSocket (falling back to SPDY), using the
+same proxy as the other commands. When `--ca-file` (or its config) is set, port-forward trusts
+only that CA, not the system pool as well.
+
 ### `hubctl user passwd`
 
 The hub accepts `POST /api/v1/auth/password` only from a browser session, not from an API token.
