@@ -53,9 +53,14 @@ func (a *app) newPodExecCmd() *cobra.Command {
 	}
 }
 
-// execURL is the WebSocket URL of a pod's terminal.
-func execURL(base, podID string) string {
-	return base + "/api/v1/pods/" + url.PathEscape(podID) + "/exec"
+// execURL is the WebSocket URL of a pod's terminal. Without a local
+// terminal (piped input) it asks for an exec without a TTY (spec 13 §10).
+func execURL(base, podID string, tty bool) string {
+	u := base + "/api/v1/pods/" + url.PathEscape(podID) + "/exec"
+	if !tty {
+		u += "?tty=false"
+	}
+	return u
 }
 
 // execDialError makes a failed upgrade readable from the hub's JSON answer.
@@ -88,7 +93,8 @@ func runExec(ctx context.Context, c *Client, p api.Pod, stdin io.Reader, stdout,
 	if c.token != "" {
 		hdr.Set("Authorization", "Bearer "+c.token)
 	}
-	conn, resp, err := websocket.Dial(ctx, execURL(c.base, p.ID), &websocket.DialOptions{HTTPClient: &hc, HTTPHeader: hdr})
+	tty := isTerminal(stdin)
+	conn, resp, err := websocket.Dial(ctx, execURL(c.base, p.ID, tty), &websocket.DialOptions{HTTPClient: &hc, HTTPHeader: hdr})
 	if resp != nil && resp.Body != nil {
 		defer func() { _ = resp.Body.Close() }()
 	}
@@ -114,7 +120,6 @@ func runExec(ctx context.Context, c *Client, p api.Pod, stdin io.Reader, stdout,
 		}
 	}
 
-	tty := isTerminal(stdin)
 	if tty {
 		fd := int(stdin.(*os.File).Fd())
 		old, err := term.MakeRaw(fd)
@@ -158,8 +163,10 @@ func runExec(ctx context.Context, c *Client, p api.Pod, stdin io.Reader, stdout,
 			}
 			if err != nil {
 				if !tty && errors.Is(err, io.EOF) {
-					// End of piped input: Ctrl-D for the remote shell.
-					_ = conn.Write(ctx, websocket.MessageBinary, []byte{0x04})
+					// End of piped input: the hub closes the shell's stdin
+					// and relays its output until it exits.
+					b, _ := json.Marshal(execControl{Type: "stdin_eof"})
+					_ = conn.Write(ctx, websocket.MessageText, b)
 				}
 				return
 			}

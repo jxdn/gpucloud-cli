@@ -34,6 +34,9 @@ type fakePods struct {
 	// execResizes records resize frames; execErrorClose makes exec end with an error close.
 	execResizes    []execControl
 	execErrorClose string
+	execExitReason string // the normal close's reason after stdin_eof
+	execQuery      string // the last exec request's query
+	execSawCtrlD   bool   // a stdin frame carried 0x04
 	execLimited    string // an error code for a 429 answer to exec
 }
 
@@ -160,6 +163,7 @@ func (h *fakeHub) podExec(w http.ResponseWriter, r *http.Request, _ *fakeToken) 
 		return
 	}
 	defer func() { _ = c.CloseNow() }()
+	h.execQuery = r.URL.RawQuery // authed holds h.mu
 	ctx := r.Context()
 	ready, _ := json.Marshal(execControl{Type: "ready", Pod: p.Name})
 	_ = c.Write(ctx, websocket.MessageText, []byte(`{"type":"hello-from-the-future"}`))
@@ -172,17 +176,22 @@ func (h *fakeHub) podExec(w http.ResponseWriter, r *http.Request, _ *fakeToken) 
 		if typ == websocket.MessageText {
 			var m execControl
 			_ = json.Unmarshal(b, &m)
-			h.execResizes = append(h.execResizes, m)
-			continue
-		}
-		if i := slices.Index(b, 0x04); i >= 0 {
-			_ = c.Write(ctx, websocket.MessageBinary, b[:i])
+			if m.Type != "stdin_eof" {
+				h.execResizes = append(h.execResizes, m)
+				continue
+			}
+			// Piped input ended: like the hub, close stdin and end with
+			// the shell's exit.
 			if h.execErrorClose != "" {
 				_ = c.Close(websocket.StatusInternalError, h.execErrorClose)
 				return
 			}
-			_ = c.Close(websocket.StatusNormalClosure, "")
+			_ = c.Write(ctx, websocket.MessageBinary, []byte("bye\n"))
+			_ = c.Close(websocket.StatusNormalClosure, h.execExitReason)
 			return
+		}
+		if slices.Contains(b, 0x04) {
+			h.execSawCtrlD = true
 		}
 		_ = c.Write(ctx, websocket.MessageBinary, append([]byte("echo:"), b...))
 	}
@@ -419,11 +428,19 @@ func TestPodExec(t *testing.T) {
 	h.addPod("alpha", api.PodRunning)
 	h.addPod("asleep", api.PodStopped)
 
-	// ready → stdin echoed → EOF sends Ctrl-D → normal close → exit 0.
+	// Piped (spec 13 §10): tty=false → stdin echoed → EOF sends stdin_eof,
+	// not Ctrl-D → output until the normal close → exit 0.
 	res := te.run("hello", "pod", "exec", "alpha")
 	require.Equal(t, 0, res.code, res.all())
-	require.Equal(t, "echo:hello", res.stdout)
+	require.Equal(t, "echo:hellobye\n", res.stdout)
+	require.Equal(t, "tty=false", h.execQuery)
+	require.False(t, h.execSawCtrlD, "no ^D: stdin_eof ends piped input")
 	require.Empty(t, h.execResizes, "no resize without a terminal")
+
+	h.execExitReason = "process exited with code 3"
+	res = te.run("echo ok; exit 3\n", "pod", "exec", "alpha")
+	require.Equal(t, 3, res.code, res.all())
+	h.execExitReason = ""
 
 	h.execErrorClose = "the pod went away"
 	res = te.run("hello", "pod", "exec", "alpha")
@@ -556,4 +573,9 @@ func TestPodUserRoleNeverCallsClusters(t *testing.T) {
 	for _, p := range paths() {
 		require.False(t, strings.HasPrefix(p, "/api/v1/clusters"), p)
 	}
+}
+
+func TestExecURL(t *testing.T) {
+	require.Equal(t, "https://hub/api/v1/pods/pod-1/exec", execURL("https://hub", "pod-1", true), "the TTY path is unchanged")
+	require.Equal(t, "https://hub/api/v1/pods/pod-1/exec?tty=false", execURL("https://hub", "pod-1", false))
 }
