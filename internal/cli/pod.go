@@ -43,7 +43,7 @@ func (a *app) newPodCmd() *cobra.Command {
 	cmd.AddCommand(a.newPodOffersCmd(), a.newPodTemplatesCmd(), a.newPodCreateCmd(), a.newPodListCmd(),
 		a.newPodGetCmd(), a.newPodActionCmd("stop"), a.newPodActionCmd("start"), a.newPodActionCmd("restart"),
 		a.newPodDeleteCmd(), a.newPodLogsCmd(), a.newPodExecCmd(), a.newPodPortForwardCmd(),
-		a.newPodSSHCmd(), a.newPodSSHConfigCmd(), a.newPodSSHProxyCmd())
+		a.newPodSSHCmd(), a.newPodSSHConfigCmd(), a.newPodSSHProxyCmd(), a.newPodCpCmd())
 	return cmd
 }
 

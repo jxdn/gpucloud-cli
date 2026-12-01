@@ -113,6 +113,8 @@ hubctl pod exec my-pod                           # login shell (bash, else sh)
 hubctl pod port-forward my-pod 8888 --show-token # prints the /lab?token= URL
 hubctl pod ssh my-pod -- nvidia-smi              # SSH (OpenSSH client on PATH)
 hubctl pod ssh-config my-pod >> ~/.ssh/config    # then ssh hubctl-my-pod, scp, VS Code Remote-SSH
+hubctl pod cp ./data my-pod:/workspace/         # copy up (tar; -v lists files)
+hubctl pod cp my-pod:/workspace/out ./out       # copy down
 hubctl pod logs my-pod -f
 hubctl pod stop my-pod                           # frees the GPU, keeps the disk
 hubctl pod delete my-pod                         # asks for the name; --yes in scripts

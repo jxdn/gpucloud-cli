@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- P2-8, `hubctl pod cp <local> <pod>:<path>` and `hubctl pod cp <pod>:<path> <local>` (spec 13
+  §10.5): files and directories over the piped exec with tar (pod tools' busybox, else the
+  image's tar; exit 3 = "no tar"). kubectl cp naming. The script prints a ready marker; hubctl
+  drops output before it and sends the upload only after it. The pod reads exactly the tar's
+  counted size with `head -c` and every script ends with its own `exit`, so nothing waits for
+  stdin EOF; hubctl closes stdin only after the process ends (at most 30 s after the last byte),
+  because a close can drop bytes still in flight. The shell never reads on into file data. Downloads send tar's stderr to a file read by a second exec on
+  failure, and refuse absolute or `..` names, symlinks that are absolute or contain `..`, hard
+  links to anything but a regular file already extracted, device and fifo entries, and writes
+  through symlinks. Quiet unless `-v`. No owners in uploaded tars.
+
 - P2-3, SSH (spec 13 §10.4; needs gpucloud-api v0.14.0 and a hub with `HUB_POD_TOOLS_IMAGE`):
   `hubctl pod ssh <pod> [-i key] [--user u] [-- ssh args]` adds the public key with a piped exec
   and runs ssh (replacing hubctl; Windows: runs it) with `ProxyCommand hubctl pod ssh-proxy` and

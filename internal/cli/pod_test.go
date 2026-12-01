@@ -3,6 +3,8 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -39,6 +41,9 @@ type fakePods struct {
 	execSawCtrlD   bool   // a stdin frame carried 0x04
 	execInput      []byte // every stdin frame, in order
 	execLimited    string // an error code for a 429 answer to exec
+	// execShell, when set, runs the exec: stdin is the piped input, out
+	// gets stdout and stderr merged, and its result is the exit code.
+	execShell func(ctx context.Context, stdin io.Reader, out io.Writer) int
 }
 
 func (h *fakeHub) registerPods(mux *http.ServeMux) {
@@ -169,6 +174,10 @@ func (h *fakeHub) podExec(w http.ResponseWriter, r *http.Request, _ *fakeToken) 
 	ready, _ := json.Marshal(execControl{Type: "ready", Pod: p.Name})
 	_ = c.Write(ctx, websocket.MessageText, []byte(`{"type":"hello-from-the-future"}`))
 	_ = c.Write(ctx, websocket.MessageText, ready)
+	if h.execShell != nil {
+		fakeExecShell(ctx, c, h.execShell)
+		return
+	}
 	for {
 		typ, b, err := c.Read(ctx)
 		if err != nil {
@@ -197,6 +206,64 @@ func (h *fakeHub) podExec(w http.ResponseWriter, r *http.Request, _ *fakeToken) 
 		}
 		_ = c.Write(ctx, websocket.MessageBinary, append([]byte("echo:"), b...))
 	}
+}
+
+// fakeExecShell relays a piped exec to shell, like the hub: binary frames
+// to stdin, stdin_eof closes it, output as binary frames, then a normal
+// close with the exit code.
+//
+// Stdin is lossy on close, as a real container runtime can be: frames reach
+// the shell through a slow queue, and stdin_eof drops what is still queued.
+func fakeExecShell(ctx context.Context, c *websocket.Conn, shell func(context.Context, io.Reader, io.Writer) int) {
+	pr, pw := io.Pipe()
+	go func() {
+		code := shell(ctx, pr, wsOut{ctx, c})
+		_ = pr.CloseWithError(io.ErrClosedPipe)
+		_ = c.Close(websocket.StatusNormalClosure, fmt.Sprintf("process exited with code %d", code))
+	}()
+	queue := make(chan []byte, 4096)
+	go func() {
+		for b := range queue {
+			time.Sleep(time.Millisecond)
+			if _, err := pw.Write(b); err != nil {
+				break
+			}
+		}
+		for range queue { // drop the rest
+		}
+	}()
+	defer close(queue)
+	eof := false
+	for {
+		typ, b, err := c.Read(ctx)
+		if err != nil {
+			_ = pw.CloseWithError(err)
+			return
+		}
+		if typ == websocket.MessageText {
+			var m execControl
+			if json.Unmarshal(b, &m) == nil && m.Type == "stdin_eof" && !eof {
+				eof = true
+				_ = pw.Close()
+			}
+			continue
+		}
+		if !eof {
+			queue <- b
+		}
+	}
+}
+
+type wsOut struct {
+	ctx context.Context
+	c   *websocket.Conn
+}
+
+func (w wsOut) Write(b []byte) (int, error) {
+	if err := w.c.Write(w.ctx, websocket.MessageBinary, b); err != nil {
+		return 0, err
+	}
+	return len(b), nil
 }
 
 // addPod adds a Running pod owned by nobody in particular.
