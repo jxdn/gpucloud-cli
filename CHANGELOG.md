@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- P2-1, billing (spec 13 §10.1; needs gpucloud-api v0.11.0): `hubctl billing usage [--from
+  --to --by --kind --user] [-o table|json|csv]`, `billing statement [--month]`, `billing prices
+  [--history]` and `billing prices set gpu MODEL PRICE | set disk PRICE [--from]` (decimal
+  amounts parsed exactly), `user update --billing-code`, and a PRICE/GPU-H column on
+  `pod offers`.
+
 - P1-6, `hubctl pod` (spec 13; needs gpucloud-api v0.9.0): `offers`, `templates`, `create`
   (`--wait`), `list [--all]`, `get [--show-env --show-token]`, `stop`, `start`, `restart`,
   `delete` (name confirmation or `--yes`), `logs [-f --tail --previous]`, `exec` (the hub's

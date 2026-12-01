@@ -77,7 +77,7 @@ Global flags: `--hub`, `--ca-file`, `--proxy-url`, `--token`, `-o table|json` (d
 | `hubctl token revoke <id\|name>` | Your token by ID or name; admins: anyone's by ID |
 | `hubctl user list` | All users (admin) |
 | `hubctl user create <username> --role r [--display-name] [--email] [--password-stdin]` | Alias `add`. Local user (admin); `--role` is `admin`, `operator`, `user` or `viewer` (a `user` calls models and runs the platform's apps but sees no clusters and has no kubectl). Prints the generated temporary password once, unless you chose it with `--password-stdin` |
-| `hubctl user update <user> [--role r] [--disabled=true\|false]` | Admin. `<user>` is an ID or a username |
+| `hubctl user update <user> [--role r] [--disabled=true\|false] [--billing-code c]` | Admin. `<user>` is an ID or a username; `--billing-code ""` clears the code |
 | `hubctl user set-role <user> <role>` / `disable <user>` / `enable <user>` | Shortcuts for `update` (admin) |
 | `hubctl user reset-password <user>` | New temporary password, printed once (admin) |
 | `hubctl user delete <user>` | Deletes the user, their sessions and tokens (admin) |
@@ -91,6 +91,9 @@ Global flags: `--hub`, `--ca-file`, `--proxy-url`, `--token`, `-o table|json` (d
 | `hubctl inference delete <id\|cluster/name>` | Operator. The hub answers at once with phase `Deleting` |
 | `hubctl inference url <id\|cluster/name>` | Prints the OpenAI-compatible base URL (`{hub}/ep/{id}/v1`); warns on stderr when the endpoint is not Ready. Calls need `Authorization: Bearer $HUB_TOKEN` |
 | `hubctl usage [--from d] [--to d] [--by day\|endpoint\|model\|user\|token[,day]] [--endpoint <id\|cluster/name>] [--user <name>] [--model m]` | Token usage per UTC day from the hub's LiteLLM add-on (spec 12). `--from`/`--to` take a date or an RFC 3339 time; a date `--to` includes that day (hubctl sends the next midnight); default: the last 7 days. `--by` is one dimension, optionally with `day` (`day,endpoint`). Everyone but admins sees their own usage (`--user` can only name yourself); admins see everyone's. Tables end with a TOTAL line. `-o csv` downloads `/api/v1/usage/export.csv` (`-o csv` is accepted only here). Failed calls count as errors with LiteLLM's estimated input tokens; new calls appear about 10 s later |
+| `hubctl billing usage [--from d] [--to d] [--by month\|day[,user,model,cluster,pod]] [--kind gpu\|disk] [--user <name>]` | GPU-hours and GiB-months with their cost (spec 13 §10.1), in the hub's billing time zone; default: this month so far. A date `--to` includes that day. Users see their own, admins everyone's. `-o csv` exports one row per pod, month, kind and unit price |
+| `hubctl billing statement [--month YYYY-MM]` | Per-user GPU, disk and total cost of a month, with billing codes; "final" once the month has ended |
+| `hubctl billing prices [--history]` / `hubctl billing prices set gpu <model> <price> \| set disk <price> [--from t]` | Prices in effect and upcoming; admins see the history and set prices (per GPU-hour, per GiB-month of 730 h; up to 6 decimals; never in the past) |
 | `hubctl kubeconfig <cluster>` (or `--cluster <name\|id>`) | Prints a kubeconfig: server `{hub}/k8s/{clusterId}`, your token (or `--token`), `certificate-authority-data`, `proxy-url`. Treat it as a secret. The `user` role has no kubectl through the hub: `kubeconfig` and `kubectl` say so |
 | `hubctl kubectl <cluster> -- <args...>` (or `--cluster`) | Writes a temporary `0600` kubeconfig, runs `kubectl --kubeconfig <tmp> <args>` with your terminal, deletes the file and exits with kubectl's code. `HUBCTL_KUBECTL` overrides the kubectl binary |
 | `hubctl version` | |

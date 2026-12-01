@@ -245,9 +245,13 @@ func recordPaths(h *fakeHub) func() []string {
 func TestPodOffers(t *testing.T) {
 	h, te := loggedInUser(t)
 	seedPodCatalog(h)
+	price := int64(2_500_000)
+	h.offers[0].PricePerHourMicros = &price
 
 	res := te.run("", "pod", "offers", "--model", "h100", "--vram-min", "80", "--cuda-min", "12.4", "--cluster", "gpu-a")
 	require.Equal(t, 0, res.code, res.all())
+	require.Contains(t, res.stdout, "PRICE/GPU-H")
+	require.Regexp(t, `NVIDIA-H100-PCIe .*≈ 2\.50 +gpu-a`, res.stdout)
 	q := h.offerQuery[len(h.offerQuery)-1]
 	require.Contains(t, q, "H100")
 	require.Contains(t, q, "81920")

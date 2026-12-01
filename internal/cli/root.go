@@ -103,11 +103,11 @@ func newRootCmd(env *Env) *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true, // Main prints errors, and not kubectl's exit status
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
-			if a.output == "csv" && cmd.Name() == "usage" {
+			if a.output == "csv" && cmd.Name() == "usage" { // hubctl usage and hubctl billing usage
 				return nil
 			}
 			if a.output != "table" && a.output != "json" {
-				return fmt.Errorf("--output must be table or json (csv also for usage), not %q", a.output)
+				return fmt.Errorf("--output must be table or json (csv also for usage and billing usage), not %q", a.output)
 			}
 			return nil
 		},
@@ -117,7 +117,7 @@ func newRootCmd(env *Env) *cobra.Command {
 	f.StringVar(&a.caFile, "ca-file", "", "PEM CA certificate to trust for the hub, for private CAs (env HUB_CA_FILE; saved by login)")
 	f.StringVar(&a.proxyURL, "proxy-url", "", "proxy for reaching the hub, e.g. socks5://127.0.0.1:1080 (saved by login; else HTTPS_PROXY / ALL_PROXY)")
 	f.StringVar(&a.token, "token", "", "API token to use instead of the saved one (prefer env HUB_TOKEN: flags show up in shell history)")
-	f.StringVarP(&a.output, "output", "o", "table", "output format: table or json; usage also takes csv")
+	f.StringVarP(&a.output, "output", "o", "table", "output format: table or json; usage and billing usage also take csv")
 
 	root.AddCommand(
 		newVersionCmd(),
@@ -131,6 +131,7 @@ func newRootCmd(env *Env) *cobra.Command {
 		a.newInferenceCmd(),
 		a.newPodCmd(),
 		a.newUsageCmd(),
+		a.newBillingCmd(),
 		a.newKubeconfigCmd(),
 		a.newKubectlCmd(),
 	)

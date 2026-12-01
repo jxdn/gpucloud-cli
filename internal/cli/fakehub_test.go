@@ -51,6 +51,7 @@ type fakeHub struct {
 	fakeInference // runtimes and inference endpoints, inference_test.go
 	fakeUsage     // usage answers, usage_test.go
 	fakePods      // GPU pods, pod_test.go
+	fakeBilling   // billing, billing_test.go
 }
 
 type fakeUser struct {
@@ -94,6 +95,7 @@ func newFakeHub(t *testing.T) *fakeHub {
 	h.registerInference(mux)
 	h.registerUsage(mux)
 	h.registerPods(mux)
+	h.registerBilling(mux)
 	h.srv = httptest.NewTLSServer(mux)
 	t.Cleanup(h.srv.Close)
 
@@ -453,6 +455,9 @@ func (h *fakeHub) updateUser(w http.ResponseWriter, r *http.Request, caller *fak
 	}
 	if req.Disabled != nil {
 		u.Disabled = *req.Disabled
+	}
+	if req.BillingCode != nil {
+		u.BillingCode = *req.BillingCode
 	}
 	writeJSONResp(w, http.StatusOK, u.User)
 }

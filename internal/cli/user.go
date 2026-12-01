@@ -117,13 +117,15 @@ func (a *app) newUserCreateCmd() *cobra.Command {
 }
 
 func (a *app) newUserUpdateCmd() *cobra.Command {
-	var role string
+	var role, billingCode string
 	var disabled bool
 	cmd := &cobra.Command{
-		Use:   "update <user> [--role r] [--disabled=true|false]",
-		Short: "Change a user's role or disabled flag (admin)",
-		Long: "Change a user's role and/or disabled flag. <user> is a user ID or a username.\n" +
-			"Both changes sign the user out of their browser sessions.",
+		Use:   "update <user> [--role r] [--disabled=true|false] [--billing-code c]",
+		Short: "Change a user's role, disabled flag or billing code (admin)",
+		Long: "Change a user's role, disabled flag and/or billing code. <user> is a user ID or\n" +
+			"a username. A role change or disabling signs the user out of their browser\n" +
+			"sessions. The billing code (a cost centre or grant, up to 64 characters) goes on\n" +
+			"statements and exports; --billing-code \"\" clears it.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var req api.UpdateUserRequest
@@ -134,11 +136,15 @@ func (a *app) newUserUpdateCmd() *cobra.Command {
 			if cmd.Flags().Changed("disabled") {
 				req.Disabled = &disabled
 			}
+			if cmd.Flags().Changed("billing-code") {
+				req.BillingCode = &billingCode
+			}
 			return a.updateUser(cmd, args[0], req)
 		},
 	}
 	cmd.Flags().StringVar(&role, "role", "", "new role: admin, operator, user or viewer")
 	cmd.Flags().BoolVar(&disabled, "disabled", false, "disable (true) or enable (false) the user")
+	cmd.Flags().StringVar(&billingCode, "billing-code", "", "billing code for statements; empty clears it")
 	return cmd
 }
 

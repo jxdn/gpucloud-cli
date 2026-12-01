@@ -162,7 +162,7 @@ func (a *app) newPodOffersCmd() *cobra.Command {
 			if a.output == "json" {
 				return printJSON(cmd.OutOrStdout(), offers)
 			}
-			t := newTable(cmd.OutOrStdout(), "MODEL", "PRODUCT", "FREE", "MAX/POD", "VRAM", "CUDA", "CPU/GPU", "RAM/GPU", "DISK MAX", "CLUSTER", "NOTES")
+			t := newTable(cmd.OutOrStdout(), "MODEL", "PRODUCT", "FREE", "MAX/POD", "VRAM", "CUDA", "CPU/GPU", "RAM/GPU", "DISK MAX", "PRICE/GPU-H", "CLUSTER", "NOTES")
 			for _, o := range offers {
 				var notes []string
 				if o.Shared {
@@ -177,7 +177,7 @@ func (a *app) newPodOffersCmd() *cobra.Command {
 				model := strings.TrimSpace(string(o.Model) + " " + o.Variant)
 				t.row(model, o.GPUProduct, fmt.Sprintf("%d/%d", o.GPUFree, o.GPUTotal), strconv.Itoa(o.MaxGPUsPerPod),
 					gib(o.GPUMemoryMiB), o.CUDA, fmt.Sprintf("%.1f", float64(o.CPUPerGPUMilli)/1000),
-					gib(int(o.MemoryPerGPUBytes>>20)), fmt.Sprintf("%d GiB", o.MaxDiskGiB), o.ClusterName, dash(strings.Join(notes, ", ")))
+					gib(int(o.MemoryPerGPUBytes>>20)), fmt.Sprintf("%d GiB", o.MaxDiskGiB), offerPrice(o), o.ClusterName, dash(strings.Join(notes, ", ")))
 			}
 			return t.flush()
 		},
@@ -191,6 +191,14 @@ func (a *app) newPodOffersCmd() *cobra.Command {
 	fl.StringVar(&f.cluster, "cluster", "", "cluster name or ID")
 	fl.StringVar(&f.sort, "sort", "", "sort by free, vram or cuda (default free)")
 	return cmd
+}
+
+// offerPrice is an offer's price per GPU-hour, "-" when none is set.
+func offerPrice(o api.GPUOffer) string {
+	if o.PricePerHourMicros == nil {
+		return "-"
+	}
+	return "≈ " + api.FormatMicros(*o.PricePerHourMicros)
 }
 
 // ---- templates ----
