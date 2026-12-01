@@ -35,6 +35,7 @@ func (a *app) newInferenceCmd() *cobra.Command {
 		a.newInferenceGetCmd(),
 		a.newInferenceDeleteCmd(),
 		a.newInferenceURLCmd(),
+		a.newExternalCmd(),
 	)
 	return cmd
 }

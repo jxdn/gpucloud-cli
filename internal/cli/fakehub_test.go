@@ -52,6 +52,7 @@ type fakeHub struct {
 	fakeUsage     // usage answers, usage_test.go
 	fakePods      // GPU pods, pod_test.go
 	fakeBilling   // billing, billing_test.go
+	fakeExternal  // external endpoints, external_test.go
 }
 
 type fakeUser struct {
@@ -96,6 +97,7 @@ func newFakeHub(t *testing.T) *fakeHub {
 	h.registerUsage(mux)
 	h.registerPods(mux)
 	h.registerBilling(mux)
+	h.registerExternal(mux)
 	h.srv = httptest.NewTLSServer(mux)
 	t.Cleanup(h.srv.Close)
 
