@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- P2-3, SSH (spec 13 §10.4; needs gpucloud-api v0.14.0 and a hub with `HUB_POD_TOOLS_IMAGE`):
+  `hubctl pod ssh <pod> [-i key] [--user u] [-- ssh args]` adds the public key with a piped exec
+  and runs ssh (replacing hubctl; Windows: runs it) with `ProxyCommand hubctl pod ssh-proxy` and
+  `HostKeyAlias hubctl-<podId>`; `pod ssh-proxy <pod> [--key pub]` forwards port 2222 to
+  stdin/stdout (messages on stderr only); `pod ssh-config <pod> [-i] [--user]` prints a Host
+  block for `~/.ssh/config` and VS Code Remote-SSH. Port-forward code now shares `restConfig`.
+
 - P2-1, billing (spec 13 §10.1; needs gpucloud-api v0.11.0): `hubctl billing usage [--from
   --to --by --kind --user] [-o table|json|csv]`, `billing statement [--month]`, `billing prices
   [--history]` and `billing prices set gpu MODEL PRICE | set disk PRICE [--from]` (decimal

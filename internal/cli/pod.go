@@ -37,11 +37,13 @@ func (a *app) newPodCmd() *cobra.Command {
 			"  hubctl pod create my-pod --cluster gpu-a --model H100 --gpus 1 --template jupyter-pytorch --wait\n" +
 			"  hubctl pod exec my-pod\n" +
 			"  hubctl pod port-forward my-pod 8888 --show-token\n" +
+			"  hubctl pod ssh my-pod\n" +
 			"  hubctl pod stop my-pod && hubctl pod delete my-pod",
 	}
 	cmd.AddCommand(a.newPodOffersCmd(), a.newPodTemplatesCmd(), a.newPodCreateCmd(), a.newPodListCmd(),
 		a.newPodGetCmd(), a.newPodActionCmd("stop"), a.newPodActionCmd("start"), a.newPodActionCmd("restart"),
-		a.newPodDeleteCmd(), a.newPodLogsCmd(), a.newPodExecCmd(), a.newPodPortForwardCmd())
+		a.newPodDeleteCmd(), a.newPodLogsCmd(), a.newPodExecCmd(), a.newPodPortForwardCmd(),
+		a.newPodSSHCmd(), a.newPodSSHConfigCmd(), a.newPodSSHProxyCmd())
 	return cmd
 }
 

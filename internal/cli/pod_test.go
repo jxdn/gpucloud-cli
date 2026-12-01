@@ -37,6 +37,7 @@ type fakePods struct {
 	execExitReason string // the normal close's reason after stdin_eof
 	execQuery      string // the last exec request's query
 	execSawCtrlD   bool   // a stdin frame carried 0x04
+	execInput      []byte // every stdin frame, in order
 	execLimited    string // an error code for a 429 answer to exec
 }
 
@@ -190,6 +191,7 @@ func (h *fakeHub) podExec(w http.ResponseWriter, r *http.Request, _ *fakeToken) 
 			_ = c.Close(websocket.StatusNormalClosure, h.execExitReason)
 			return
 		}
+		h.execInput = append(h.execInput, b...)
 		if slices.Contains(b, 0x04) {
 			h.execSawCtrlD = true
 		}

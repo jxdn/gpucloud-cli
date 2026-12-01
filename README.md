@@ -111,6 +111,8 @@ hubctl pod templates
 hubctl pod create my-pod --cluster gpu-a --model H100 --gpus 1 --template jupyter-pytorch --wait
 hubctl pod exec my-pod                           # login shell (bash, else sh)
 hubctl pod port-forward my-pod 8888 --show-token # prints the /lab?token= URL
+hubctl pod ssh my-pod -- nvidia-smi              # SSH (OpenSSH client on PATH)
+hubctl pod ssh-config my-pod >> ~/.ssh/config    # then ssh hubctl-my-pod, scp, VS Code Remote-SSH
 hubctl pod logs my-pod -f
 hubctl pod stop my-pod                           # frees the GPU, keeps the disk
 hubctl pod delete my-pod                         # asks for the name; --yes in scripts
@@ -123,6 +125,16 @@ unset ones keep the template's. Pods are named or given by ID (`hubctl pod list`
 pod declares, and goes through the hub with SPDY over WebSocket (falling back to SPDY), using the
 same proxy as the other commands. When `--ca-file` (or its config) is set, port-forward trusts
 only that CA, not the system pool as well.
+
+`pod ssh` needs the hub's pod tools (`HUB_POD_TOOLS_IMAGE`; the hub then runs an SSH server on
+port 2222 in every pod). It adds your public key (`-i <private key>`, else
+`~/.ssh/id_ed25519.pub`, `id_ecdsa.pub` or `id_rsa.pub`) to the pod through the terminal API, then
+runs `ssh` with `ProxyCommand hubctl pod ssh-proxy <podId>`: no inbound port is opened. The login
+user is the template's (`jovyan` for Jupyter, `root` for the others); custom images need
+`--user`. Arguments after `--` go to ssh after the host. The pod's host key is kept on its disk
+and checked as `hubctl-<podId>` in `known_hosts`. Keys are not kept across pod restarts, so the
+`ssh-config` block's ProxyCommand adds the key again on every connection (`ssh-proxy --key`). The
+ProxyCommand names this hubctl and hub, never the token: it uses the saved login (or `HUB_TOKEN`).
 
 ### `hubctl user passwd`
 

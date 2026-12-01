@@ -137,14 +137,12 @@ func (a *app) newPodPortForwardCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			proxy, err := proxyFunc(s.conn.proxyURL, s.conn.getenv)
+			// With a CA file set, client-go trusts only that CA (rest.Config can't
+			// add it to the system pool); the README says so.
+			cfg, err := restConfig(c, s)
 			if err != nil {
 				return err
 			}
-			// With a CA file set, client-go trusts only that CA (rest.Config can't
-			// add it to the system pool); the README says so.
-			cfg := &rest.Config{Host: c.base, BearerToken: c.token, Proxy: proxy,
-				TLSClientConfig: rest.TLSClientConfig{CAFile: s.conn.caFile}}
 			ports := make([]string, len(specs))
 			for i, sp := range specs {
 				ports[i] = sp.String()

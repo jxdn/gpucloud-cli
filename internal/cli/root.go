@@ -37,6 +37,27 @@ type Env struct {
 	RunKubectl func(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
 	// PollInterval is how often --wait polls the hub.
 	PollInterval time.Duration
+	// RunSSH runs the OpenSSH client (ssh on PATH) with args, returning its
+	// exit code. On Unix it replaces hubctl and returns only on an error.
+	RunSSH func(args []string, stdin io.Reader, stdout, stderr io.Writer) (int, error)
+	// Executable is this hubctl's path (default os.Executable), for ssh's ProxyCommand.
+	Executable func() (string, error)
+	// HomeDir is the user's home (default os.UserHomeDir), for ~/.ssh.
+	HomeDir func() (string, error)
+}
+
+func (e *Env) executable() (string, error) {
+	if e.Executable != nil {
+		return e.Executable()
+	}
+	return os.Executable()
+}
+
+func (e *Env) homeDir() (string, error) {
+	if e.HomeDir != nil {
+		return e.HomeDir()
+	}
+	return os.UserHomeDir()
 }
 
 // DefaultEnv is the real environment.
@@ -46,6 +67,7 @@ func DefaultEnv() *Env {
 		ReadPassword: readPasswordFromTerminal,
 		Hostname:     os.Hostname,
 		RunKubectl:   runKubectl,
+		RunSSH:       runSSH,
 		PollInterval: 2 * time.Second,
 	}
 }
