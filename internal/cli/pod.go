@@ -185,7 +185,7 @@ func (a *app) newPodOffersCmd() *cobra.Command {
 		},
 	}
 	fl := cmd.Flags()
-	fl.StringVar(&f.model, "model", "", "GPU model: A40, H100, H200 or B200")
+	fl.StringVar(&f.model, "model", "", "GPU model: A40, H100, H200, B200, RTXA6000, RTX6000Ada or RTXPRO6000")
 	fl.IntVar(&f.gpus, "gpus", 0, "GPUs you need in one pod")
 	fl.IntVar(&f.vramMinGiB, "vram-min", 0, "minimum GPU memory, GiB")
 	fl.StringVar(&f.cudaMin, "cuda-min", "", "minimum CUDA version the driver supports, e.g. 12.4")
@@ -401,7 +401,7 @@ func (a *app) newPodCreateCmd() *cobra.Command {
 	fl := cmd.Flags()
 	fl.StringVar(&f.cluster, "cluster", "", "cluster name or ID (required)")
 	fl.StringVar(&f.gpuProduct, "gpu-product", "", "exact GPU product label from the offer, e.g. NVIDIA-H100-80GB-HBM3")
-	fl.StringVar(&f.model, "model", "", "GPU model (A40, H100, H200, B200): picks a fitting offer on the cluster")
+	fl.StringVar(&f.model, "model", "", "GPU model (A40, H100, H200, B200, RTXA6000, RTX6000Ada, RTXPRO6000): picks a fitting offer on the cluster")
 	fl.IntVar(&f.gpus, "gpus", 1, "number of GPUs")
 	fl.IntVar(&f.disk, "disk", 0, "disk size in GiB, mounted at /workspace (default: the template's)")
 	fl.StringVar(&f.template, "template", "", "template ID (see hubctl pod templates; required)")
